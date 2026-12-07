@@ -48,21 +48,23 @@ public class DiamondASM extends CustomAssembly {
 
     @Override
     protected void populate() {
-        addLoad("LOAD_HITS",  "110001");
-        addLoad("LOAD_ABS",   "110010");
-        addLoad("LOAD_WALKS", "110011");
-        addLoad("LOAD_BASES", "110100");
-        addLoad("LOAD_ER",    "110101");
-        addLoad("LOAD_IP",    "110110");
+        addLoad("LOAD_HITS",  "110001"); // builds instruction to load number of hits and adds it to DiamondASM's instruction list
+        addLoad("LOAD_ABS",   "110010"); // builds instruction to load number of at-bats and adds it to DiamondASM's instruction list
+        addLoad("LOAD_WALKS", "110011"); // builds instruction to load number of walks and adds it to DiamondASM's instruction list
+        addLoad("LOAD_BASES", "110100"); // builds instruction to load number of bases and adds it to DiamondASM's instruction list
+        addLoad("LOAD_ER",    "110101"); // builds instruction to load number of earned runs and adds it to DiamondASM's instruction list
+        addLoad("LOAD_IP",    "110110"); // builds instruction to load number of innings pitched and adds it to DiamondASM's instruction list
+        addLoad("LOAD_HBP", "110111"); // builds instruction to load number of hit-by-pitches and adds it to DiamondASM's instruction list
+        addLoad("LOAD_SF", "111000"); // builds instruction to load number of sacrifice flies and adds it to DiamondASM's instruction list
 
         addRatio("CALC_AVG", "000001", 1000,
-                "Batting average x1000: $t1 = hits ($t2) / at-bats ($t3)");
+                "Batting average x1000: $t1 = hits ($t2) / at-bats ($t3)"); // builds instruction to calculate batting average and adds it to DiamondASM's instruction list
         addRatio("CALC_OBP", "000010", 1000,
-                "On-base pct x1000: $t1 = times on base ($t2) / plate appearances ($t3)");
+                "On-base pct x1000: $t1 = times on base ($t2) / plate appearances ($t3)"); // builds instruction to calculate on-base percentage and adds it to DiamondASM's instruction list
         addRatio("CALC_SLG", "000011", 1000,
-                "Slugging x1000: $t1 = total bases ($t2) / at-bats ($t3)");
+                "Slugging x1000: $t1 = total bases ($t2) / at-bats ($t3)"); // builds instruction to calculate slugging percentage and adds it to DiamondASM's instruction list
         addRatio("CALC_ERA", "000100", 900,
-                "ERA x100: $t1 = (earned runs ($t2) * 9) / innings pitched ($t3)");
+                "ERA x100: $t1 = (earned runs ($t2) * 9) / innings pitched ($t3)"); // builds instruction to calculate earned-run average and adds it to DiamondASM's instruction list
 
         instructionList.add(new BasicInstruction("CALC_OPS $t1,$t2,$t3",
                 "OPS: $t1 = OBP ($t2) + SLG ($t3)",
@@ -85,6 +87,43 @@ public class DiamondASM extends CustomAssembly {
                         int[] ops = statement.getOperands();
                         RegisterFile.updateRegister(ops[0],
                                 RegisterFile.getValue(ops[1]) + RegisterFile.getValue(ops[2]));
+                    }
+                }));
+
+        instructionList.add(new BasicInstruction("SUB $t1,$t2,$t3",
+                "Subtraction: $t1 = $t2 - $t3",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 sssss ttttt fffff 00000 001010",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands();
+                        RegisterFile.updateRegister(ops[0],
+                                RegisterFile.getValue(ops[1]) - RegisterFile.getValue(ops[2]));
+                    }
+                }));
+
+        instructionList.add(new BasicInstruction("MUL $t1,$t2,$t3",
+                "Multiplication: $t1 = $t2 * $t3",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 sssss ttttt fffff 00000 001011",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands();
+                        RegisterFile.updateRegister(ops[0],
+                                RegisterFile.getValue(ops[1]) * RegisterFile.getValue(ops[2]));
+                    }
+                }));
+
+        instructionList.add(new BasicInstruction("DIV $t1,$t2,$t3",
+                "Integer Division: $t1 = $t2 / $t3 (0 if $t3 is 0)",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 sssss ttttt fffff 00000 001100",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands();
+                        int den = RegisterFile.getValue(ops[2]);
+                        RegisterFile.updateRegister(ops[0],
+                                den == 0 ? 0 : RegisterFile.getValue(ops[1]) / den);
                     }
                 }));
 
