@@ -84,11 +84,11 @@ public class DiamondASM extends CustomAssembly {
                 "011111 sssss ttttt fffff 00000 000110",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
-                        RegisterFile.updateRegister(ops[0],
-                                RegisterFile.getValue(ops[1]) + RegisterFile.getValue(ops[2]));
+                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] and ops[2] = the two numbers to add
+                        RegisterFile.updateRegister(ops[0], // stores result in destination register
+                                RegisterFile.getValue(ops[1]) + RegisterFile.getValue(ops[2])); // read both source registers and adds them
                     }
-                }));
+                })); // builds instruction to add two registers ($t2, $t3) and adds to DiamondASM's instruction list
 
         instructionList.add(new BasicInstruction("SUB $t1,$t2,$t3",
                 "Subtraction: $t1 = $t2 - $t3",
@@ -96,11 +96,11 @@ public class DiamondASM extends CustomAssembly {
                 "011111 sssss ttttt fffff 00000 001010",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
-                        RegisterFile.updateRegister(ops[0],
-                                RegisterFile.getValue(ops[1]) - RegisterFile.getValue(ops[2]));
+                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] and ops[2] = the two numbers to subtract
+                        RegisterFile.updateRegister(ops[0], // stores result in destination register
+                                RegisterFile.getValue(ops[1]) - RegisterFile.getValue(ops[2])); // read both source registers and subtracts them
                     }
-                }));
+                })); // builds instruction to subtract two registers ($t2, $t3) and adds to DiamondASM's instruction list
 
         instructionList.add(new BasicInstruction("MUL $t1,$t2,$t3",
                 "Multiplication: $t1 = $t2 * $t3",
@@ -108,11 +108,11 @@ public class DiamondASM extends CustomAssembly {
                 "011111 sssss ttttt fffff 00000 001011",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
-                        RegisterFile.updateRegister(ops[0],
-                                RegisterFile.getValue(ops[1]) * RegisterFile.getValue(ops[2]));
+                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] and ops[2] = the two numbers to multiply
+                        RegisterFile.updateRegister(ops[0], // stores result in destination register
+                                RegisterFile.getValue(ops[1]) * RegisterFile.getValue(ops[2])); // read both source registers and multiplies them
                     }
-                }));
+                })); // builds instruction to multiply two registers ($t2, $t3) and adds to DiamondASM's instruction list
 
         instructionList.add(new BasicInstruction("DIV $t1,$t2,$t3",
                 "Integer Division: $t1 = $t2 / $t3 (0 if $t3 is 0)",
@@ -120,12 +120,12 @@ public class DiamondASM extends CustomAssembly {
                 "011111 sssss ttttt fffff 00000 001100",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
-                        int den = RegisterFile.getValue(ops[2]);
-                        RegisterFile.updateRegister(ops[0],
-                                den == 0 ? 0 : RegisterFile.getValue(ops[1]) / den);
+                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] and ops[2] = the two numbers to divide
+                        int den = RegisterFile.getValue(ops[2]); // den = denominator, the value in $t3 (the number we divide by)
+                        RegisterFile.updateRegister(ops[0], // stores result in destination register
+                                den == 0 ? 0 : RegisterFile.getValue(ops[1]) / den); // checks if denominator is 0, and performs division if it is not
                     }
-                }));
+                })); // builds instruction to divide two registers ($t2, $t3) and adds to DiamondASM's instruction list
 
         instructionList.add(new BasicInstruction("DISPLAY_STAT $t1",
                 "Print a x1000 stat as a decimal, e.g. 312 prints 0.312",
@@ -160,5 +160,39 @@ public class DiamondASM extends CustomAssembly {
                         throw new ProcessingException();
                     }
                 }));
+
+        instructionList.add(new BasicInstruction("STORE_STAT $t1, -100($t2)",
+                "Store a x1000 stat as a whole number, e.g. 0.316 stored as 316, from $t1 into memory at ($t2 + offset)",
+                BasicInstructionFormat.I_FORMAT,
+                "111001 ttttt fffff ssssssssssssssss",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands();
+                        try {
+                            Globals.memory.setWord(
+                                    RegisterFile.getValue(ops[2]) + (ops[1] << 16 >> 16),
+                                    RegisterFile.getValue(ops[0]));
+                        } catch (AddressErrorException e) {
+                            throw new ProcessingException(statement, e);
+                        }
+                    }
+                })); // builds instruction to store a stat in memory
+
+        instructionList.add(new BasicInstruction("LOAD_STAT $t1, -100($t2)",
+                "Load a x1000 stat as a whole number, e.g. 0.275 loaded as 275, from memory at ($t2 + offset) into $t1",
+                BasicInstructionFormat.I_FORMAT,
+                "111010 ttttt fffff ssssssssssssssss",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands();
+                        try {
+                            RegisterFile.updateRegister(ops[0],
+                                    Globals.memory.getWord(
+                                            RegisterFile.getValue(ops[2]) + (ops[1] << 16 >> 16)));
+                        } catch (AddressErrorException e) {
+                            throw new ProcessingException(statement, e);
+                        }
+                    }
+                })); // builds instruction to load a stat from memory
     }
 }
