@@ -309,7 +309,7 @@ public class DiamondASM extends CustomAssembly {
         addLoad("LOAD_WALKS", "110011"); // builds instruction to load number of walks and adds it to DiamondASM's instruction list
         addLoad("LOAD_BASES", "110100"); // builds instruction to load number of bases and adds it to DiamondASM's instruction list
         addLoad("LOAD_ER",    "110101"); // builds instruction to load number of earned runs and adds it to DiamondASM's instruction list
-        addLoad("LOAD_IP",    "110110"); // builds instruction to load number of innings pitched and adds it to DiamondASM's instruction list
+        addLoad("LOAD_OUTS",    "110110"); // builds instruction to load number of outs recorded and adds it to DiamondASM's instruction list
         addLoad("LOAD_HBP", "110111"); // builds instruction to load number of hit-by-pitches and adds it to DiamondASM's instruction list
         addLoad("LOAD_SF", "111000"); // builds instruction to load number of sacrifice flies and adds it to DiamondASM's instruction list
 
@@ -319,8 +319,8 @@ public class DiamondASM extends CustomAssembly {
                 "Batting average x1000: $t1 = hits ($t2) / at-bats ($t3)"); // builds instruction to calculate batting average and adds it to DiamondASM's instruction list
         addRatio("CALC_SLG", "000011", 1000,
                 "Slugging x1000: $t1 = total bases ($t2) / at-bats ($t3)"); // builds instruction to calculate slugging percentage and adds it to DiamondASM's instruction list
-        addRatio("CALC_ERA", "000100", 900,
-                "ERA x100: $t1 = (earned runs ($t2) * 9) / innings pitched ($t3)"); // builds instruction to calculate earned-run average and adds it to DiamondASM's instruction list
+        addRatio("CALC_ERA", "000100", 2700,
+                "ERA x100: $t1 = earned runs ($t2) * 27 / outs pitched ($t3)"); // builds instruction to calculate earned-run average and adds it to DiamondASM's instruction list
 
         instructionList.add(new BasicInstruction(
                 "CALC_OBP $t1",
