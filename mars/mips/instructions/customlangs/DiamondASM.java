@@ -270,6 +270,7 @@ public class DiamondASM extends CustomAssembly {
                         walks = 0;
                         hbp = 0;
                         sacrificeFlies = 0;
+                        totalBases = 0;
                     }
                 })); // builds instruction to reset all stats
 
@@ -285,6 +286,19 @@ public class DiamondASM extends CustomAssembly {
                         SystemIO.printString(RegisterFile.getValue(ops[0]) + "\n"); // print the value as a plain integer
                     }
                 })); // builds instruction to print a whole number
+
+        instructionList.add(new BasicInstruction(
+                "NEWLINE",
+                "Print a blank line",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 00000 00000 00000 00000 010101",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement)
+                            throws ProcessingException {
+
+                        SystemIO.printString("\n");
+                    }
+                }));
 
         instructionList.add(new BasicInstruction("END",
                 "Terminate the program",
