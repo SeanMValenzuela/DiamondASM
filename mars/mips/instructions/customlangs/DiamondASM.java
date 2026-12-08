@@ -244,5 +244,17 @@ public class DiamondASM extends CustomAssembly {
                                 RegisterFile.getValue(ops[1]) + (ops[2] << 16 >> 16)); // add the constant to the source register
                     }
                 })); // builds instruction to add a constant to a register
+        
+        instructionList.add(new BasicInstruction("SLT $t1,$t2,$t3",
+                "Set less than: $t1 = 1 if $t2 < $t3, otherwise 0",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 sssss ttttt fffff 00000 001101",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] and ops[2] = values to compare
+                        RegisterFile.updateRegister(ops[0],
+                                RegisterFile.getValue(ops[1]) < RegisterFile.getValue(ops[2]) ? 1 : 0); // 1 if the first is smaller
+                    }
+                })); // builds instruction to compare two registers
     }
 }
