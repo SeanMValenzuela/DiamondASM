@@ -72,11 +72,11 @@ public class DiamondASM extends CustomAssembly {
                 "011111 sssss ttttt fffff 00000 000101",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
-                        RegisterFile.updateRegister(ops[0],
-                                RegisterFile.getValue(ops[1]) + RegisterFile.getValue(ops[2]));
+                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] and ops[2] = the two numbers to add
+                        RegisterFile.updateRegister(ops[0], // stores result in destination register
+                                RegisterFile.getValue(ops[1]) + RegisterFile.getValue(ops[2])); // read both source registers and adds them
                     }
-                }));
+                })); // builds instruction to calculate on-base plus slugging and adds it to DiamondASM's instruction list
 
         instructionList.add(new BasicInstruction("ADD $t1,$t2,$t3",
                 "Addition: $t1 = $t2 + $t3",
@@ -133,9 +133,9 @@ public class DiamondASM extends CustomAssembly {
                 "011111 fffff 00000 00000 00000 000111",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
-                        int v = RegisterFile.getValue(ops[0]);
-                        SystemIO.printString(String.format("%d.%03d\n", v / 1000, v % 1000));
+                        int[] ops = statement.getOperands(); // ops[0] = source register
+                        int v = RegisterFile.getValue(ops[0]); // gets value of statistic from source register
+                        SystemIO.printString(String.format("%d.%03d\n", v / 1000, v % 1000)); // prints the desired statistic into CLI
                     }
                 }));
 
@@ -145,9 +145,9 @@ public class DiamondASM extends CustomAssembly {
                 "011111 fffff 00000 00000 00000 001000",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
-                        int v = RegisterFile.getValue(ops[0]);
-                        SystemIO.printString(String.format("%d.%02d\n", v / 100, v % 100));
+                        int[] ops = statement.getOperands(); // ops[0] = source register
+                        int v = RegisterFile.getValue(ops[0]); // gets ERA value from source register
+                        SystemIO.printString(String.format("%d.%02d\n", v / 100, v % 100)); // prints ERA into CLI
                     }
                 }));
 
@@ -159,7 +159,7 @@ public class DiamondASM extends CustomAssembly {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
                         throw new ProcessingException();
                     }
-                }));
+                })); // responsible for terminating a DiamondASM program
 
         instructionList.add(new BasicInstruction("STORE_STAT $t1, -100($t2)",
                 "Store a x1000 stat as a whole number, e.g. 0.316 stored as 316, from $t1 into memory at ($t2 + offset)",
@@ -167,11 +167,11 @@ public class DiamondASM extends CustomAssembly {
                 "111001 ttttt fffff ssssssssssssssss",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
+                        int[] ops = statement.getOperands(); // ops[0] = source register, ops[1] = offset, ops[2] = base register holding memory address
                         try {
                             Globals.memory.setWord(
-                                    RegisterFile.getValue(ops[2]) + (ops[1] << 16 >> 16),
-                                    RegisterFile.getValue(ops[0]));
+                                    RegisterFile.getValue(ops[2]) + (ops[1] << 16 >> 16), // reads base register and adds offset
+                                    RegisterFile.getValue(ops[0])); // reads the register holding the stat and writes the stat into memory
                         } catch (AddressErrorException e) {
                             throw new ProcessingException(statement, e);
                         }
@@ -184,15 +184,65 @@ public class DiamondASM extends CustomAssembly {
                 "111010 ttttt fffff ssssssssssssssss",
                 new SimulationCode() {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands();
+                        int[] ops = statement.getOperands(); // ops[0] = destination register, ops[1] = offset, ops[2] = base register holding memory address
                         try {
                             RegisterFile.updateRegister(ops[0],
                                     Globals.memory.getWord(
-                                            RegisterFile.getValue(ops[2]) + (ops[1] << 16 >> 16)));
+                                            RegisterFile.getValue(ops[2]) + (ops[1] << 16 >> 16))); // reads base register, adds offset, and loads the stat from memory
                         } catch (AddressErrorException e) {
                             throw new ProcessingException(statement, e);
                         }
                     }
                 })); // builds instruction to load a stat from memory
+
+        instructionList.add(new BasicInstruction("BNE $t1,$t2,label",
+                "Branch if not equal: go to label if $t1 and $t2 differ",
+                BasicInstructionFormat.I_BRANCH_FORMAT,
+                "000100 fffff sssss tttttttttttttttt",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands(); // ops[0] and ops[1] = registers to compare, ops[2] = branch target
+                        if (RegisterFile.getValue(ops[0]) != RegisterFile.getValue(ops[1])) {
+                            Globals.instructionSet.processBranch(ops[2]); // jump to the label if the values differ
+                        }
+                    }
+                })); // builds instruction to branch when two registers are not equal
+
+        instructionList.add(new BasicInstruction("BEQ $t1,$t2,label",
+                "Branch if equal: go to label if $t1 and $t2 are the same",
+                BasicInstructionFormat.I_BRANCH_FORMAT,
+                "000101 fffff sssss tttttttttttttttt",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands(); // ops[0] and ops[1] = registers to compare, ops[2] = branch target
+                        if (RegisterFile.getValue(ops[0]) == RegisterFile.getValue(ops[1])) {
+                            Globals.instructionSet.processBranch(ops[2]); // jump to the label if the values match
+                        }
+                    }
+                })); // builds instruction to branch when two registers are equal
+
+        instructionList.add(new BasicInstruction("J target",
+                "Jump unconditionally to the label",
+                BasicInstructionFormat.J_FORMAT,
+                "000010 ffffffffffffffffffffffffff",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands(); // ops[0] = jump target
+                        Globals.instructionSet.processJump(
+                                (RegisterFile.getProgramCounter() & 0xF0000000) | (ops[0] << 2)); // go to the target address
+                    }
+                })); // builds instruction to jump to a label
+
+        instructionList.add(new BasicInstruction("ADDI $t1,$t2,-100",
+                "Add a signed 16-bit immediate: $t1 = $t2 + immediate",
+                BasicInstructionFormat.I_FORMAT,
+                "001000 sssss fffff tttttttttttttttt",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] = source register, ops[2] = constant
+                        RegisterFile.updateRegister(ops[0],
+                                RegisterFile.getValue(ops[1]) + (ops[2] << 16 >> 16)); // add the constant to the source register
+                    }
+                })); // builds instruction to add a constant to a register
     }
 }
