@@ -7,6 +7,13 @@ import mars.util.*;
 import mars.mips.instructions.*;
 
 public class DiamondASM extends CustomAssembly {
+    // storage variables for various statistics
+    private static int hits;
+    private static int atBats;
+    private static int walks;
+    private static int hbp;
+    private static int sacrificeFlies;
+    private static int totalBases;
 
     @Override
     public String getName() { return "DiamondASM"; }
@@ -18,14 +25,40 @@ public class DiamondASM extends CustomAssembly {
 
     // LOAD_xxx $t1,100 : put a raw stat into a register
     private void addLoad(String name, String opcode) {
-        instructionList.add(new BasicInstruction(name + " $t1,100",
-                "Load a raw stat value into $t1",
+        instructionList.add(new BasicInstruction(
+                name + " $t1,100",
+                "Load a raw statistic into a register",
                 BasicInstructionFormat.I_FORMAT,
                 opcode + " 00000 fffff ssssssssssssssss",
                 new SimulationCode() {
-                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                    public void simulate(ProgramStatement statement)
+                            throws ProcessingException {
+
                         int[] ops = statement.getOperands();
-                        RegisterFile.updateRegister(ops[0], ops[1] << 16 >> 16);
+                        int value = ops[1] << 16 >> 16;
+
+                        RegisterFile.updateRegister(ops[0], value);
+
+                        switch (name) {
+                            case "LOAD_HITS": // if instruction is LOAD_HITS, value of hits will be set to immediate specified
+                                hits = value;
+                                break;
+                            case "LOAD_ABS": // if instruction is LOAD_ABS, value of at-bats will be set to immediate specified
+                                atBats = value;
+                                break;
+                            case "LOAD_WALKS": // if instruction is LOAD_WALKS, value of walks will be set to immediate specified
+                                walks = value;
+                                break;
+                            case "LOAD_HBP": // if instruction is LOAD_HBP, value of hit-by-pitches will be set to immediate specified
+                                hbp = value;
+                                break;
+                            case "LOAD_SF": // if instruction is LOAD_SF, value of sacrifice flies will be set to immediate specified
+                                sacrificeFlies = value;
+                                break;
+                            case "LOAD_BASES":
+                                totalBases = value;
+                                break;
+                        }
                     }
                 }));
     }
@@ -41,7 +74,22 @@ public class DiamondASM extends CustomAssembly {
                         int[] ops = statement.getOperands();
                         long num = RegisterFile.getValue(ops[1]);
                         long den = RegisterFile.getValue(ops[2]);
-                        RegisterFile.updateRegister(ops[0], den == 0 ? 0 : (int) (num * scale / den));
+                        RegisterFile.updateRegister(ops[0], den == 0 ? 0 : (int) Math.round((double) num * scale / den));
+                    }
+                }));
+    }
+
+    // DISPLAY_xxx $t1 : print a x1000 stat with its label, e.g. "AVG: 0.326"
+    private void addLabeledDisplay(String name, String funct, final String label) {
+        instructionList.add(new BasicInstruction(name + " $t1",
+                "Print " + label + " with its label, e.g. " + label + ": 0.326",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 fffff 00000 00000 00000 " + funct,
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement) throws ProcessingException {
+                        int[] ops = statement.getOperands(); // ops[0] = source register
+                        int v = RegisterFile.getValue(ops[0]); // the stat, scaled x1000
+                        SystemIO.printString(String.format("%s: %d.%03d\n", label, v / 1000, v % 1000)); // prints e.g. "AVG: 0.326"
                     }
                 }));
     }
@@ -208,6 +256,23 @@ public class DiamondASM extends CustomAssembly {
                     }
                 })); // builds instruction to load a stat from memory
 
+        instructionList.add(new BasicInstruction(
+                "RESET_STATS",
+                "Reset all stored baseball statistics",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 00000 00000 00000 00000 010100",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement)
+                            throws ProcessingException {
+
+                        hits = 0;
+                        atBats = 0;
+                        walks = 0;
+                        hbp = 0;
+                        sacrificeFlies = 0;
+                    }
+                })); // builds instruction to reset all stats
+
         // ---------- Output and program control ----------
 
         instructionList.add(new BasicInstruction("DISPLAY_INT $t1",
@@ -252,26 +317,79 @@ public class DiamondASM extends CustomAssembly {
 
         addRatio("CALC_AVG", "000001", 1000,
                 "Batting average x1000: $t1 = hits ($t2) / at-bats ($t3)"); // builds instruction to calculate batting average and adds it to DiamondASM's instruction list
-        addRatio("CALC_OBP", "000010", 1000,
-                "On-base pct x1000: $t1 = times on base ($t2) / plate appearances ($t3)"); // builds instruction to calculate on-base percentage and adds it to DiamondASM's instruction list
         addRatio("CALC_SLG", "000011", 1000,
                 "Slugging x1000: $t1 = total bases ($t2) / at-bats ($t3)"); // builds instruction to calculate slugging percentage and adds it to DiamondASM's instruction list
         addRatio("CALC_ERA", "000100", 900,
                 "ERA x100: $t1 = (earned runs ($t2) * 9) / innings pitched ($t3)"); // builds instruction to calculate earned-run average and adds it to DiamondASM's instruction list
 
-        instructionList.add(new BasicInstruction("CALC_OPS $t1,$t2,$t3",
-                "OPS: $t1 = OBP ($t2) + SLG ($t3)",
+        instructionList.add(new BasicInstruction(
+                "CALC_OBP $t1",
+                "Calculate OBP: (H + BB + HBP) / (AB + BB + HBP + SF)",
                 BasicInstructionFormat.R_FORMAT,
-                "011111 sssss ttttt fffff 00000 000101",
+                "011111 fffff 00000 00000 00000 010011",
                 new SimulationCode() {
-                    public void simulate(ProgramStatement statement) throws ProcessingException {
-                        int[] ops = statement.getOperands(); // ops[0] = destination, ops[1] and ops[2] = the two numbers to add
-                        RegisterFile.updateRegister(ops[0], // stores result in destination register
-                                RegisterFile.getValue(ops[1]) + RegisterFile.getValue(ops[2])); // read both source registers and adds them
+                    public void simulate(ProgramStatement statement)
+                            throws ProcessingException {
+
+                        int[] ops = statement.getOperands(); // ops[0] = destination register
+
+                        long numerator = hits + walks + hbp; // takes values of hits, walks, and hbp, and adds them together
+                        long denominator = atBats + walks + hbp + sacrificeFlies; // takes values of atBats, walks. hbp, and sacrificeFlies, and adds them together
+                        int result;
+
+                        if (denominator == 0) { // if the denominator (calculated as atBats + walks + hbp + sacrificeFlies) is zero, OBP cannot be calculated and calculated OBP is stored as zero
+                            result = 0;
+                        } else {
+                            result = (int) Math.round((double) numerator * 1000 / denominator);
+                        }
+
+                        RegisterFile.updateRegister(ops[0], result); // updates value in destination register to calculated on-base percentage
                     }
-                })); // builds instruction to calculate on-base plus slugging and adds it to DiamondASM's instruction list
+                }));
+
+        instructionList.add(new BasicInstruction(
+                "CALC_OPS $t1",
+                "Calculate OPS using unrounded OBP and SLG",
+                BasicInstructionFormat.R_FORMAT,
+                "011111 fffff 00000 00000 00000 000101",
+                new SimulationCode() {
+                    public void simulate(ProgramStatement statement)
+                            throws ProcessingException {
+
+                        int[] ops = statement.getOperands(); // ops[0] = deesintation register
+
+                        // calculates parts of on-base percentage equation
+                        long obpNumerator = hits + walks + hbp;
+                        long obpDenominator =
+                                atBats + walks + hbp + sacrificeFlies;
+
+                        int result = 0;
+
+                        // checks if on-base percentage can be calculated
+                        if (obpDenominator != 0 && atBats != 0) {
+                            // calculates on-base percentage
+                            double obp =
+                                    (double) obpNumerator / obpDenominator;
+
+                            // calcualtes slugging percentage
+                            double slg =
+                                    (double) totalBases / atBats;
+
+                            // calculates on-base plus slugging
+                            result = (int) Math.round((obp + slg) * 1000);
+                        }
+
+                        // updates destination register to calculated on-base plus slugging
+                        RegisterFile.updateRegister(ops[0], result);
+                    }
+                }));
 
         // ---------- Display stats ----------
+
+        addLabeledDisplay("DISPLAY_AVG", "001111", "AVG"); // builds instruction to print batting average with its label
+        addLabeledDisplay("DISPLAY_OBP", "010000", "OBP"); // builds instruction to print on-base percentage with its label
+        addLabeledDisplay("DISPLAY_SLG", "010001", "SLG"); // builds instruction to print slugging with its label
+        addLabeledDisplay("DISPLAY_OPS", "010010", "OPS"); // builds instruction to print OPS with its label
 
         instructionList.add(new BasicInstruction("DISPLAY_STAT $t1",
                 "Print a x1000 stat as a decimal, e.g. 312 prints 0.312",
@@ -293,7 +411,7 @@ public class DiamondASM extends CustomAssembly {
                     public void simulate(ProgramStatement statement) throws ProcessingException {
                         int[] ops = statement.getOperands(); // ops[0] = source register
                         int v = RegisterFile.getValue(ops[0]); // gets ERA value from source register
-                        SystemIO.printString(String.format("%d.%02d\n", v / 100, v % 100)); // prints ERA into CLI
+                        SystemIO.printString(String.format("ERA: %d.%02d\n", v / 100, v % 100)); // prints ERA into CLI
                     }
                 }));
     }
