@@ -1,0 +1,23 @@
+# Player: Ken Griffey Jr. (1989-2010)
+# Team: Seattle Mariners (1989-1999, 2009-2010), Cincinnati Reds (2000-2008), Chicago White Sox (2008)
+LOAD_HITS $t0, 2781
+LOAD_ABS $t1, 9801
+LOAD_BASES $t2, 5271
+LOAD_HBP $t3, 81
+LOAD_SF $t4, 102
+LOAD_WALKS $t5, 1312
+
+CALC_AVG $s0, $t0, $t1
+CALC_OBP $s1
+CALC_SLG $s2, $t2, $t1
+CALC_OPS $s3
+
+DISPLAY_AVG $s0
+DISPLAY_OBP $s1
+DISPLAY_SLG $s2
+DISPLAY_OPS $s3
+
+RESET_STATS
+NEWLINE
+
+END

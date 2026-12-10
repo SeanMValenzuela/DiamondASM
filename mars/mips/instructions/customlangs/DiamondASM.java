@@ -370,7 +370,7 @@ public class DiamondASM extends CustomAssembly {
                     public void simulate(ProgramStatement statement)
                             throws ProcessingException {
 
-                        int[] ops = statement.getOperands(); // ops[0] = deesintation register
+                        int[] ops = statement.getOperands(); // ops[0] = destination register
 
                         // calculates parts of on-base percentage equation
                         long obpNumerator = hits + walks + hbp;
